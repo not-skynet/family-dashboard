@@ -1,0 +1,6 @@
+# Personal data: never publish
+family-dashboard-backup-*.json
+config.json
+photos/
+.env
+.env.*

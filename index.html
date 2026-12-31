@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Family Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Family">
+<meta name="theme-color" content="#0e1318">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="standalone.css">
+</head>
+<body>
+<div id="app">
+  <header id="head">
+    <div id="clockbox"><div id="clock"></div><div id="date"></div></div>
+    <div id="wxnow"></div>
+    <div id="countdowns"></div>
+    <button id="gear" aria-label="Settings">⚙︎</button>
+    <span id="status" title="Connection"></span>
+  </header>
+
+  <section class="card" id="cal">
+    <div class="ch"><h2>This week</h2></div>
+    <div class="body"></div>
+  </section>
+
+  <section class="card" id="wx">
+    <div class="body"></div>
+  </section>
+
+  <section class="card" id="chores">
+    <div class="ch"><h2>Chores</h2>
+      <button class="chip" id="chores-toggle">Next 7 days</button>
+      <button class="add" id="chores-add" aria-label="Add chore">+</button>
+    </div>
+    <div class="body"></div>
+  </section>
+
+  <section class="card" id="lists">
+    <div class="ch"><h2>To buy</h2>
+      <button class="chip" id="lists-manage">Lists</button>
+    </div>
+    <div class="tabs"></div>
+    <div class="body"></div>
+    <form class="addrow" id="item-form" autocomplete="off">
+      <input id="item-text" type="text" placeholder="Add an item…" enterkeyhint="done" maxlength="120">
+      <button type="submit" class="add" aria-label="Add item">+</button>
+    </form>
+  </section>
+
+  <section class="card" id="rem">
+    <div class="ch"><h2>Reminders</h2>
+      <button class="add" id="rem-add" aria-label="Add reminder">+</button>
+    </div>
+    <div class="body"></div>
+  </section>
+</div>
+
+<div id="banner" hidden></div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<div id="idle" hidden>
+  <img class="ph a" alt=""><img class="ph b" alt="">
+  <div id="idleclock"></div>
+</div>
+
+<script src="local-api.js"></script>
+<script src="app.js"></script>
+<script src="settings.js"></script>
+<script>
+  // Works offline after the first visit (needs https, which any static host provides).
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
