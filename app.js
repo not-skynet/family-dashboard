@@ -99,6 +99,89 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, actionLabel ? 6000 : 3000);
   }
 
+  /* ------------------------------------------- date / time pickers
+     Built from plain <select>s: native date inputs are unreliable in iOS Home Screen apps.
+     The hidden input keeps the same value formats as before ('YYYY-MM-DD', 'HH:mm', 'YYYY-MM-DDTHH:mm'),
+     and assigning to its .value (e.g. from the quick-time buttons) updates the dropdowns. */
+  function optHtml(list, sel) {
+    return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+  }
+  function initPicker(box, hidden) {
+    var type = box.getAttribute('data-type');
+    var hasDate = type !== 'time', hasTime = type !== 'date';
+    var h24 = !!CFG.clock24h, thisYear = new Date().getFullYear();
+    var st = { y: 0, m: 0, d: 0, H: -1, M: 0 };
+    box.innerHTML = (hasDate ? '<select class="pm" aria-label="Month"></select><select class="pd" aria-label="Day"></select><select class="py" aria-label="Year"></select>' : '') +
+      (hasTime ? '<select class="ph" aria-label="Hour"></select><select class="pn" aria-label="Minute"></select>' + (h24 ? '' : '<select class="pa" aria-label="AM or PM"></select>') : '');
+    function q(c) { return box.querySelector('.' + c); }
+
+    function fillMonths() {
+      var l = [['', 'Month']];
+      for (var i = 1; i <= 12; i++) l.push([i, new Date(2000, i - 1, 1).toLocaleDateString([], { month: 'short' })]);
+      q('pm').innerHTML = optHtml(l, st.m || '');
+    }
+    function fillDays() {
+      var n = new Date(st.y || 2024, st.m || 1, 0).getDate(), l = [['', 'Day']];
+      if (st.d > n) st.d = n;
+      for (var i = 1; i <= n; i++) l.push([i, i]);
+      q('pd').innerHTML = optHtml(l, st.d || '');
+    }
+    function fillYears() {
+      var from = Math.min(thisYear, st.y || thisYear), to = Math.max(thisYear + 5, st.y || 0), l = [['', 'Year']];
+      for (var y = from; y <= to; y++) l.push([y, y]);
+      q('py').innerHTML = optHtml(l, st.y || '');
+    }
+    function fillTime() {
+      var hl = [['', 'Hr']], i;
+      if (h24) for (i = 0; i < 24; i++) hl.push([i, pad(i)]); else for (i = 1; i <= 12; i++) hl.push([i, i]);
+      q('ph').innerHTML = optHtml(hl, st.H < 0 ? '' : (h24 ? st.H : (st.H % 12) || 12));
+      var ml = [['', 'Min']];
+      for (i = 0; i < 60; i++) ml.push([i, pad(i)]);
+      q('pn').innerHTML = optHtml(ml, st.H < 0 ? '' : st.M);
+      if (!h24) q('pa').innerHTML = optHtml([['am', 'AM'], ['pm', 'PM']], st.H >= 12 ? 'pm' : 'am');
+    }
+    function compose() {
+      var dv = hasDate && st.y && st.m && st.d ? st.y + '-' + pad(st.m) + '-' + pad(st.d) : '';
+      var tv = hasTime && st.H >= 0 ? pad(st.H) + ':' + pad(st.M) : '';
+      return type === 'date' ? dv : type === 'time' ? tv : (dv && tv ? dv + 'T' + tv : '');
+    }
+    function render() {
+      if (hasDate) { fillMonths(); fillYears(); fillDays(); }
+      if (hasTime) fillTime();
+    }
+    var stored = hidden.value || '';
+    function load(v) {
+      st = { y: 0, m: 0, d: 0, H: -1, M: 0 };
+      var dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(v), tm = /(?:T|^)(\d{2}):(\d{2})/.exec(v);
+      if (hasDate && dm) { st.y = +dm[1]; st.m = +dm[2]; st.d = +dm[3]; }
+      if (hasTime && tm) { st.H = +tm[1]; st.M = +tm[2]; }
+      render();
+    }
+    box.onchange = function (e) {
+      var c = e.target.className;
+      if (hasDate) { st.m = +q('pm').value || 0; st.y = +q('py').value || 0; st.d = +q('pd').value || 0; }
+      if (hasTime) {
+        var h = q('ph').value;
+        if (h === '') st.H = -1;
+        else {
+          h = +h;
+          if (!h24) h = (h % 12) + (q('pa').value === 'pm' ? 12 : 0);
+          st.H = h;
+          if (q('pn').value === '') { st.M = 0; q('pn').value = '0'; }
+        }
+        if (q('pn').value !== '') st.M = +q('pn').value;
+      }
+      if (hasDate && (c === 'pm' || c === 'py')) fillDays(); // month/year decide how many days there are
+      stored = compose();
+    };
+    Object.defineProperty(hidden, 'value', {
+      configurable: true,
+      get: function () { return stored; },
+      set: function (v) { stored = v == null ? '' : String(v); load(stored); }
+    });
+    load(stored);
+  }
+
   /* ------------------------------------------------------------ modal */
   function modalOpen() { return !$('#modal').hidden; }
   function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
@@ -110,7 +193,9 @@
         return '<label class="check"><input type="checkbox" name="' + fd.k + '"' + (fd.value ? ' checked' : '') + '> ' + esc(fd.label) + '</label>';
       }
       var input;
-      if (fd.type === 'select') {
+      if (fd.type === 'date' || fd.type === 'datetime-local' || fd.type === 'time') {
+        input = '<input type="hidden" name="' + fd.k + '" value="' + esc(fd.value || '') + '"><div class="picker" data-k="' + fd.k + '" data-type="' + fd.type + '"></div>';
+      } else if (fd.type === 'select') {
         input = '<select name="' + fd.k + '">' + fd.options.map(function (o) {
           return '<option value="' + esc(o.v) + '"' + (o.v === fd.value ? ' selected' : '') + '>' + esc(o.l) + '</option>';
         }).join('') + '</select>';
@@ -129,6 +214,7 @@
       '</div></form></div>';
     m.hidden = false;
     var form = $('form', m);
+    [].forEach.call(form.querySelectorAll('.picker'), function (box) { initPicker(box, form.elements[box.getAttribute('data-k')]); });
     m.onclick = function (e) { if (e.target === m) closeModal(); };
     $('[data-act=cancel]', m).onclick = closeModal;
     if (opts.onDelete) $('[data-act=del]', m).onclick = function () { if (confirm('Delete this?')) { closeModal(); opts.onDelete(); } };
